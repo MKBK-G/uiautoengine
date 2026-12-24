@@ -4,10 +4,7 @@
   "channel": "chrome",
   "defaultTimeout": 20000,
   "selectors": "../selectors/login.json",
-  "variables": {
-    "phone": "18963695236",
-    "password": "ikjmiok"
-  },
+  "variablesFile": "login.local.json",
   "steps": [
     {
       "keyword": "openBrowser",
