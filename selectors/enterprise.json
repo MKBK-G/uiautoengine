@@ -1,0 +1,154 @@
+{
+  "applyEntry": {
+    "by": "css",
+    "selector": "button:has-text(\"申请入驻\")"
+  },
+  "loginEntry": {
+    "by": "role",
+    "role": "link",
+    "name": "登录",
+    "exact": true
+  },
+  "queryProgressEntry": {
+    "by": "css",
+    "selector": "a:has-text(\"查询申请进度\")"
+  },
+  "companyNameInput": {
+    "by": "placeholder",
+    "text": "请填写营业执照上的企业全称，不要填简称"
+  },
+  "creditCodeInput": {
+    "by": "placeholder",
+    "text": "18 位，与营业执照一致"
+  },
+  "industrySelect": {
+    "by": "css",
+    "selector": ".el-form-item:has-text(\"所属行业\") .el-select"
+  },
+  "scaleSelect": {
+    "by": "css",
+    "selector": ".el-form-item:has-text(\"企业规模\") .el-select"
+  },
+  "regionCascader": {
+    "by": "css",
+    "selector": ".el-form-item:has-text(\"注册地址\") .el-cascader"
+  },
+  "regionProvince": {
+    "by": "css",
+    "selector": ".el-cascader-panel .el-cascader-node:has-text(\"北京市\")"
+  },
+  "regionCity": {
+    "by": "css",
+    "selector": ".el-cascader-panel .el-cascader-node:has-text(\"市辖区\")"
+  },
+  "regionDistrict": {
+    "by": "css",
+    "selector": ".el-cascader-panel .el-cascader-node:has-text(\"东城区\")"
+  },
+  "addressDetailInput": {
+    "by": "placeholder",
+    "text": "详细地址（选填，100 字以内）"
+  },
+  "licenseFileInput": {
+    "by": "css",
+    "selector": ".el-dialog input[type=file]"
+  },
+  "nextStepBtn": {
+    "by": "css",
+    "selector": ".el-dialog:visible button:has-text(\"下一步\")"
+  },
+  "contactNameInput": {
+    "by": "placeholder",
+    "text": "请输入联系人姓名"
+  },
+  "contactTitleInput": {
+    "by": "placeholder",
+    "text": "请输入职务"
+  },
+  "contactPhoneInput": {
+    "by": "placeholder",
+    "text": "请输入手机号"
+  },
+  "smsCodeInput": {
+    "by": "placeholder",
+    "text": "6 位数字"
+  },
+  "sendSmsCodeBtn": {
+    "by": "css",
+    "selector": ".el-dialog:visible button:has-text(\"获取验证码\")"
+  },
+  "contactEmailInput": {
+    "by": "placeholder",
+    "text": "请输入联系邮箱"
+  },
+  "sceneTextCheckbox": {
+    "by": "css",
+    "selector": ".el-dialog .el-checkbox-button:has-text(\"AI文本\")"
+  },
+  "expectedUsersSelect": {
+    "by": "css",
+    "selector": ".el-form-item:has-text(\"预计使用人数\") .el-select"
+  },
+  "remarkTextarea": {
+    "by": "placeholder",
+    "text": "请补充说明您的需求，便于运营快速审核"
+  },
+  "agreeCheckbox": {
+    "by": "css",
+    "selector": ".el-dialog .el-checkbox:has-text(\"我已阅读并同意\")"
+  },
+  "submitApplyBtn": {
+    "by": "css",
+    "selector": ".el-dialog:visible button:has-text(\"提交申请\")"
+  },
+  "queryInput": {
+    "by": "placeholder",
+    "text": "如 20261108K7M2Q9X4B8Z3 或 13800138000"
+  },
+  "queryBtn": {
+    "by": "css",
+    "selector": ".el-dialog:visible button:has-text(\"查询\")"
+  },
+  "dialogCloseBtn": {
+    "by": "css",
+    "selector": ".el-dialog:visible button:has-text(\"关闭\")"
+  },
+  "phoneInput": {
+    "by": "placeholder",
+    "text": "请输入手机号"
+  },
+  "passwordInput": {
+    "by": "placeholder",
+    "text": "请输入登录密码"
+  },
+  "loginSubmit": {
+    "by": "role",
+    "role": "button",
+    "name": "登录",
+    "exact": true
+  },
+  "workspaceTip": {
+    "by": "text",
+    "text": "企业工作台"
+  },
+  "auditTab": {
+    "by": "css",
+    "selector": ".el-tabs__item:has-text(\"入驻审核\")"
+  },
+  "auditSearchInput": {
+    "by": "css",
+    "selector": ".el-tab-pane:visible input[placeholder=\"搜索企业名称\"]"
+  },
+  "reviewDialog": {
+    "by": "css",
+    "selector": ".el-dialog:visible"
+  },
+  "keySharedRadio": {
+    "by": "css",
+    "selector": ".el-dialog:visible .el-radio:has-text(\"共用Key\")"
+  },
+  "approveBtn": {
+    "by": "css",
+    "selector": ".el-dialog:visible button:has-text(\"通过审核\")"
+  }
+}

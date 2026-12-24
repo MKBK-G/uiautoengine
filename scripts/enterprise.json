@@ -1,0 +1,531 @@
+{
+  "name": "企业入驻流程-关键字脚本",
+  "browser": "chromium",
+  "channel": "chrome",
+  "defaultTimeout": 20000,
+  "selectors": "../selectors/enterprise.json",
+  "variables": {
+    "companyName": "自动化测试企业甲有限公司",
+    "creditCode": "91310115MA1K000000",
+    "industry": "信息技术与软件",
+    "companyScale": "20-99人",
+    "addressDetail": "北京市东城区测试路 1 号",
+    "contactName": "张三",
+    "contactTitle": "技术总监",
+    "contactPhone": "",
+    "smsCode": "000000",
+    "contactEmail": "test@example.com",
+    "expectedUsers": "10-49人",
+    "remark": "自动化测试专用",
+    "adminAccount": "",
+    "adminPassword": "",
+    "initialPassword": ""
+  },
+  "steps": [
+    {
+      "keyword": "openBrowser",
+      "args": {
+        "browser": "chromium",
+        "headless": false
+      },
+      "description": "启动浏览器（有界面，便于人工接收短信验证码）"
+    },
+    {
+      "keyword": "navigate",
+      "args": {
+        "url": "https://tec.vlanddigital.com/model-hub-admin/"
+      },
+      "description": "打开平台首页"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "applyEntry"
+      },
+      "description": "点击申请入驻"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "companyNameInput",
+        "value": "${companyName}"
+      },
+      "description": "填写企业名称（每次运行请换新名称，搜索为模糊匹配）"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "creditCodeInput",
+        "value": "${creditCode}"
+      },
+      "description": "填写统一社会信用代码"
+    },
+    {
+      "keyword": "select",
+      "args": {
+        "target": "industrySelect",
+        "label": "${industry}"
+      },
+      "description": "选择所属行业"
+    },
+    {
+      "keyword": "select",
+      "args": {
+        "target": "scaleSelect",
+        "label": "${companyScale}"
+      },
+      "description": "选择企业规模"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "regionCascader"
+      },
+      "description": "展开注册地址级联"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "regionProvince"
+      },
+      "description": "选择省份（点击后才动态生成下一列）"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "regionCity"
+      },
+      "description": "选择城市"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "regionDistrict"
+      },
+      "description": "选择区县"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "addressDetailInput",
+        "value": "${addressDetail}"
+      },
+      "description": "填写详细地址"
+    },
+    {
+      "keyword": "upload",
+      "args": {
+        "target": "licenseFileInput",
+        "files": [
+          "data/license.png"
+        ]
+      },
+      "description": "上传营业执照"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "nextStepBtn"
+      },
+      "description": "进入下一步：联系人与账号"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "contactNameInput",
+        "value": "${contactName}"
+      },
+      "description": "填写联系人姓名"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "contactTitleInput",
+        "value": "${contactTitle}"
+      },
+      "description": "填写职务"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "contactPhoneInput",
+        "value": "${contactPhone}"
+      },
+      "description": "填写手机号（后续查进度与登录都用它）"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "sendSmsCodeBtn"
+      },
+      "description": "获取短信验证码"
+    },
+    {
+      "keyword": "sleep",
+      "args": {
+        "seconds": 20
+      },
+      "description": "留出人工接收短信的时间，并同步改掉 ${smsCode} 变量"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "smsCodeInput",
+        "value": "${smsCode}"
+      },
+      "description": "填写短信验证码"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "contactEmailInput",
+        "value": "${contactEmail}"
+      },
+      "description": "填写联系邮箱"
+    },
+    {
+      "keyword": "check",
+      "args": {
+        "target": "sceneTextCheckbox"
+      },
+      "description": "勾选拟使用场景 AI文本"
+    },
+    {
+      "keyword": "select",
+      "args": {
+        "target": "expectedUsersSelect",
+        "label": "${expectedUsers}"
+      },
+      "description": "选择预计使用人数"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "remarkTextarea",
+        "value": "${remark}"
+      },
+      "description": "填写补充说明"
+    },
+    {
+      "keyword": "check",
+      "args": {
+        "target": "agreeCheckbox"
+      },
+      "description": "勾选我已阅读并同意须知"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "submitApplyBtn"
+      },
+      "description": "提交申请"
+    },
+    {
+      "keyword": "assertAny",
+      "args": {
+        "any": [
+          {
+            "text": "提交成功"
+          },
+          {
+            "text": "申请编号"
+          },
+          {
+            "text": "3 个工作日"
+          }
+        ]
+      },
+      "description": "出现提交成功或申请编号提示"
+    },
+    {
+      "keyword": "screenshot",
+      "args": {
+        "name": "apply-submitted"
+      },
+      "description": "截图留证：提交结果"
+    },
+    {
+      "keyword": "closeBrowser",
+      "args": {},
+      "description": "关闭浏览器"
+    },
+    {
+      "keyword": "openBrowser",
+      "args": {
+        "browser": "chromium",
+        "headless": true
+      },
+      "description": "重新启动浏览器（运营端）"
+    },
+    {
+      "keyword": "navigate",
+      "args": {
+        "url": "https://tec.vlanddigital.com/model-hub-admin/login?redirect=/index"
+      },
+      "description": "打开运营端登录页"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "phoneInput",
+        "value": "${adminAccount}"
+      },
+      "description": "输入运营端账号"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "passwordInput",
+        "value": "${adminPassword}"
+      },
+      "description": "输入运营端密码"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "loginSubmit"
+      },
+      "description": "点击登录"
+    },
+    {
+      "keyword": "assertAny",
+      "args": {
+        "any": [
+          {
+            "url": "/operation/enterprise"
+          },
+          {
+            "text": "企业管理"
+          }
+        ]
+      },
+      "description": "登录成功进入运营后台"
+    },
+    {
+      "keyword": "navigate",
+      "args": {
+        "url": "https://tec.vlanddigital.com/model-hub-admin/operation/enterprise"
+      },
+      "description": "进入企业管理页面"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "auditTab"
+      },
+      "description": "切换到入驻审核表单"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "auditSearchInput",
+        "value": "${companyName}"
+      },
+      "description": "按企业名称搜索（模糊匹配，故行选择器额外锁定待审核）"
+    },
+    {
+      "keyword": "press",
+      "args": {
+        "target": "auditSearchInput",
+        "key": "Enter"
+      },
+      "description": "回车触发搜索"
+    },
+    {
+      "keyword": "waitForIdle",
+      "args": {},
+      "description": "等待列表刷新完成"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "selector": ".el-tab-pane:visible .el-table__body tbody tr:has-text(\"${companyName}\"):has-text(\"待审核\") button:has-text(\"查看\")"
+      },
+      "description": "查看待审核申请的详情"
+    },
+    {
+      "keyword": "assertText",
+      "args": {
+        "selector": ".el-dialog:visible",
+        "text": "${companyName}"
+      },
+      "description": "校验详情弹框内企业名称一致"
+    },
+    {
+      "keyword": "assertText",
+      "args": {
+        "selector": ".el-dialog:visible",
+        "text": "${creditCode}"
+      },
+      "description": "校验详情弹框内统一社会信用代码一致"
+    },
+    {
+      "keyword": "assertText",
+      "args": {
+        "selector": ".el-dialog:visible",
+        "text": "${contactName}"
+      },
+      "description": "校验详情弹框内联系人一致"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "dialogCloseBtn"
+      },
+      "description": "关闭详情弹框"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "selector": ".el-tab-pane:visible .el-table__body tbody tr:has-text(\"${companyName}\"):has-text(\"待审核\") button:has-text(\"审核\")"
+      },
+      "description": "点击审核按钮"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "keySharedRadio"
+      },
+      "description": "选择 Key 方式：共用Key"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "approveBtn"
+      },
+      "description": "点击通过审核"
+    },
+    {
+      "keyword": "assertVisible",
+      "args": {
+        "selector": ".el-tab-pane:visible .el-table__body tbody tr:has-text(\"${companyName}\"):has-text(\"已通过\")"
+      },
+      "description": "列表状态由待审核变为已通过"
+    },
+    {
+      "keyword": "screenshot",
+      "args": {
+        "name": "audit-approved"
+      },
+      "description": "截图留证：审核结果"
+    },
+    {
+      "keyword": "closeBrowser",
+      "args": {},
+      "description": "关闭浏览器"
+    },
+    {
+      "keyword": "openBrowser",
+      "args": {
+        "browser": "chromium",
+        "headless": true
+      },
+      "description": "重新启动浏览器（企业端）"
+    },
+    {
+      "keyword": "navigate",
+      "args": {
+        "url": "https://tec.vlanddigital.com/model-hub-admin/"
+      },
+      "description": "打开平台首页"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "queryProgressEntry"
+      },
+      "description": "点击查询申请进度"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "queryInput",
+        "value": "${contactPhone}"
+      },
+      "description": "用登记手机号查询进度"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "queryBtn"
+      },
+      "description": "点击查询"
+    },
+    {
+      "keyword": "assertAny",
+      "args": {
+        "any": [
+          {
+            "text": "已通过"
+          },
+          {
+            "text": "审核通过"
+          }
+        ]
+      },
+      "description": "查询结果为已通过"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "dialogCloseBtn"
+      },
+      "description": "关闭查询弹框"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "loginEntry"
+      },
+      "description": "点击登录"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "phoneInput",
+        "value": "${contactPhone}"
+      },
+      "description": "输入手机号"
+    },
+    {
+      "keyword": "fill",
+      "args": {
+        "target": "passwordInput",
+        "value": "${initialPassword}"
+      },
+      "description": "输入邮件中的初始密码"
+    },
+    {
+      "keyword": "click",
+      "args": {
+        "target": "loginSubmit"
+      },
+      "description": "点击登录"
+    },
+    {
+      "keyword": "screenshot",
+      "args": {
+        "name": "enterprise-workspace"
+      },
+      "description": "截图留证：企业工作台"
+    },
+    {
+      "keyword": "assertAny",
+      "args": {
+        "any": [
+          {
+            "target": "workspaceTip"
+          },
+          {
+            "text": "初始密码"
+          },
+          {
+            "urlNot": "/login"
+          }
+        ]
+      },
+      "description": "登录成功进入企业工作台"
+    }
+  ],
+  "variablesFile": "enterprise.local.json"
+}
