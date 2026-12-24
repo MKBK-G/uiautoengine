@@ -1,0 +1,55 @@
+{
+  "name": "登录流程-关键字脚本",
+  "browser": "chromium",
+  "channel": "chrome",
+  "defaultTimeout": 20000,
+  "selectors": "../selectors/login.json",
+  "variablesFile": "login.local.json",
+  "steps": [
+    {
+      "keyword": "openBrowser",
+      "args": { "browser": "chromium", "headless": true },
+      "description": "启动浏览器"
+    },
+    {
+      "keyword": "navigate",
+      "args": { "url": "https://tec.vlanddigital.com/model-hub-admin/" },
+      "description": "输入 URL 并打开页面"
+    },
+    {
+      "keyword": "click",
+      "args": { "target": "loginEntry" },
+      "description": "点击登录"
+    },
+    {
+      "keyword": "fill",
+      "args": { "target": "phoneInput", "value": "${phone}" },
+      "description": "输入手机号"
+    },
+    {
+      "keyword": "fill",
+      "args": { "target": "passwordInput", "value": "${password}" },
+      "description": "输入密码"
+    },
+    {
+      "keyword": "click",
+      "args": { "target": "loginSubmit" },
+      "description": "点击登录按钮"
+    },
+    {
+      "keyword": "screenshot",
+      "args": { "name": "after-login" },
+      "description": "登录提交后截图留证"
+    },
+    {
+      "keyword": "assertAny",
+      "args": {
+        "any": [
+          { "target": "loginSuccessTip" },
+          { "urlNot": "/login" }
+        ]
+      },
+      "description": "提示登录成功（toast 出现或已离开登录页）"
+    }
+  ]
+}

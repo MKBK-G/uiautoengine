@@ -1,0 +1,10 @@
+{
+  "loginEntry": { "by": "role", "role": "link", "name": "登录", "exact": true },
+  "phoneInput": { "by": "placeholder", "text": "请输入手机号" },
+  "passwordInput": { "by": "placeholder", "text": "请输入登录密码" },
+  "loginSubmit": { "by": "role", "role": "button", "name": "登录", "exact": true },
+  "loginSuccessTip": { "by": "text", "text": "登录成功" },
+  "loginFailTip": { "by": "text", "text": "用户不存在/密码错误" },
+  "rememberCheckbox": { "by": "role", "role": "checkbox", "name": "记住登录状态" },
+  "rememberLabel": { "by": "css", "selector": ".el-checkbox__label" }
+}
