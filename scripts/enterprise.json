@@ -3,6 +3,8 @@
   "browser": "chromium",
   "channel": "chrome",
   "defaultTimeout": 20000,
+  "manual": true,
+  "manualReason": "需人工接收短信验证码并填写运营端账号密码，不适合无人值守执行",
   "selectors": "../selectors/enterprise.json",
   "variables": {
     "companyName": "自动化测试企业甲有限公司",

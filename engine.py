@@ -1,20 +1,23 @@
 """
 关键字执行引擎：把 JSON 脚本翻译成 Playwright 浏览器动作。
 
-三层职责划分（改代码前先确认自己改的是哪一层）：
-    1. 脚本层 scripts/*.json     —— 业务步骤、测试数据、断言条件
-    2. 选择器层 selectors/*.json —— 元素定位，一个页面一个文件
-    3. 引擎层 本文件              —— 只封装浏览器原生能力，不出现业务名词
+分层职责划分（改代码前先确认自己改的是哪一层）：
+    1. 用例层 tests/ + conftest.py —— pytest 收集脚本、注入配置、汇总报告
+    2. 脚本层 scripts/*.json       —— 业务步骤、测试数据、断言条件
+    3. 选择器层 selectors/*.json   —— 元素定位，一个页面一个文件
+    4. 引擎层 本文件                —— 只封装浏览器原生能力，不出现业务名词
 
-新增业务用例通常不需要改本文件：定位进 selectors，流程进 scripts。
-只有出现 Playwright 原生动作缺口时，才往 KEYWORDS 里补一个能力型关键字。
+新增业务用例通常不需要改本文件：定位进 selectors，流程进 scripts，
+再由 pytest 自动收集执行。只有出现 Playwright 原生动作缺口时，
+才往 KEYWORDS 里补一个能力型关键字。
 """
 
 import json
 import re
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -25,6 +28,88 @@ VAR_PATTERN = re.compile(r"\$\{(\w+)\}")
 # navigate 允许的 URL 协议白名单。除常规 http(s) 外也放行 data:/file:/about:/blob:，
 # 便于用内联页面做控件自测，不必依赖真实站点
 URL_SCHEMES = ("http://", "https://", "data:", "file:", "about:", "blob:")
+
+
+@dataclass
+class RunSummary:
+    """一次脚本执行的结果快照，供 pytest 断言与报告使用。"""
+
+    name: str
+    script_path: Path
+    steps_total: int
+    steps_passed: int
+    elapsed: float
+    log_path: Optional[Path] = None
+    artifacts: List[Path] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return self.steps_passed == self.steps_total
+
+    def line(self) -> str:
+        return f"{self.name}: {self.steps_passed}/{self.steps_total} 步通过，耗时 {self.elapsed:.2f}s"
+
+
+class StepFailure(AssertionError):
+    """脚本步骤失败。继承 AssertionError，pytest 会按断言失败而非内部错误展示。"""
+
+    def __init__(self, summary_line: str, index: int, keyword: str, description: str, detail: str, artifacts=None):
+        self.index = index
+        self.keyword = keyword
+        self.description = description
+        self.detail = detail
+        self.artifacts = list(artifacts or [])
+        message = f"{summary_line} | 失败步骤 [{index:02d}] {keyword} {description}".rstrip()
+        message += f"\n原因: {detail}"
+        if self.artifacts:
+            message += "\n失败现场: " + " , ".join(str(item) for item in self.artifacts)
+        super().__init__(message)
+
+
+class BrowserSession:
+    """跨用例复用的浏览器进程，对应 pytest 会话级 fixture。
+
+    浏览器只启动一次，每个用例各自新建上下文与页面，既省启动开销又保持用例隔离。
+    """
+
+    def __init__(self, browser_name: str = "chromium", headless: bool = True, slow_mo: int = 0, channel: str = None):
+        self.browser_name = browser_name
+        self.headless = headless
+        self.slow_mo = slow_mo
+        self.channel = channel
+        self.playwright = None
+        self.browser = None
+
+    def start(self):
+        """惰性启动 Playwright 与浏览器，重复调用返回同一个浏览器实例。"""
+        if self.playwright is None:
+            self.playwright = sync_playwright().start()
+        if self.browser is None:
+            launcher = getattr(self.playwright, self.browser_name)
+            options: Dict[str, Any] = {"headless": self.headless, "slow_mo": self.slow_mo}
+            if self.channel:
+                options["channel"] = self.channel
+            self.browser = launcher.launch(**options)
+        return self.browser
+
+    def stop(self):
+        """关闭浏览器并停止 Playwright，重复调用无副作用。"""
+        if self.browser is not None:
+            try:
+                self.browser.close()
+            except Exception:
+                pass
+            self.browser = None
+        if self.playwright is not None:
+            try:
+                self.playwright.stop()
+            except Exception:
+                pass
+            self.playwright = None
+
+    def __repr__(self) -> str:
+        return f"BrowserSession({self.browser_name}, channel={self.channel or '无'}, headless={self.headless})"
+
 
 
 class KeywordRunner:
@@ -68,6 +153,7 @@ class KeywordRunner:
         channel: str = None,
         log_level: str = "INFO",
         log_dir=None,
+        session: "BrowserSession" = None,
     ):
         # 执行参数：命令行传入的覆盖项，优先级高于脚本内的同名配置
         self.script_path = Path(script_path).resolve()
@@ -76,6 +162,8 @@ class KeywordRunner:
         self.slow_mo = slow_mo
         self.timeout_override = timeout
         self.channel = channel
+        # 共享浏览器会话：pytest 会话级 fixture 注入后，浏览器进程跨用例复用
+        self.session = session
 
         # 运行时数据：脚本内容、选择器库、变量池（readText / waitForResponse 可写入）
         self.script: Dict[str, Any] = {}
@@ -85,13 +173,15 @@ class KeywordRunner:
         # 产物目录：截图、失败现场、运行日志统一落在脚本所在项目的 output 下
         self.output_dir = self.script_path.parent.parent / "output"
         base_dir = Path(log_dir) if log_dir else self.output_dir / "logs"
-        log_path = base_dir / f"run-{time.strftime('%Y%m%d-%H%M%S')}.log"
+        log_path = base_dir / f"run-{self.script_path.stem}-{time.strftime('%Y%m%d-%H%M%S')}.log"
         self.logger = ScriptLogger(log_path, level=log_level)
         self._last_url = None
         self.playwright = None
         self.browser = None
         self.context = None
         self.page = None
+        # 失败现场产物路径，pytest 报告里回显给用户
+        self.last_artifacts: List[Path] = []
 
         # 浏览器默认配置，可被脚本顶层字段或 openBrowser 步骤覆盖
         self.browser_name = "chromium"
@@ -106,15 +196,25 @@ class KeywordRunner:
         self._response_log_attached = False
 
     def run(self) -> int:
-        """执行整条脚本，返回 0 表示全部通过，1 表示存在失败步骤。"""
-        started_at = time.perf_counter()
+        """执行整条脚本，返回 0 表示全部通过，1 表示存在失败步骤（兼容命令行入口）。"""
         try:
-            # 读脚本失败属于配置错误，直接返回，不必启动浏览器
+            self.execute()
+        except Exception as exc:
+            self.logger.error(f"执行未通过: {type(exc).__name__}: {exc}")
+            return 1
+        return 0
+
+    def execute(self, keep_session: bool = False) -> RunSummary:
+        """执行整条脚本并返回执行摘要；任一步骤失败抛出 StepFailure 交给 pytest 判定。"""
+        started_at = time.perf_counter()
+        self.last_artifacts = []
+        try:
+            # 读脚本失败属于配置错误，直接抛出，不必启动浏览器
             self.script = json.loads(self.script_path.read_text(encoding="utf-8"))
         except Exception as exc:
             self.logger.error(f"脚本读取失败: {self.script_path} -> {exc}")
             self.logger.close()
-            return 1
+            raise
 
         # 变量池来自脚本顶层 variables，步骤参数里用 ${name} 引用
         self.variables = dict(self.script.get("variables") or {})
@@ -124,7 +224,7 @@ class KeywordRunner:
             extra = self._load_variables_file(variables_file)
             if extra is None:
                 self.logger.close()
-                return 1
+                raise ValueError(f"变量文件不可用: {variables_file}")
             self.variables.update(extra)
         # 选择器文件路径相对脚本自身目录解析，不受启动时工作目录影响
         selectors_file = self.script.get("selectors")
@@ -135,13 +235,18 @@ class KeywordRunner:
             except Exception as exc:
                 self.logger.error(f"选择器文件读取失败: {selectors_path} -> {exc}")
                 self.logger.close()
-                return 1
+                raise
 
         # 配置优先级：命令行覆盖 > 脚本顶层字段 > 内置默认值
         self.browser_name = self.browser_override or self.script.get("browser") or "chromium"
         self.channel = self.channel or self.script.get("channel")
         self.headless = not self.force_headed
         self.default_timeout = self.timeout_override or self.script.get("defaultTimeout") or 15000
+        # 共享会话模式下浏览器只启动一次，配置以会话为准，脚本内的覆盖不再生效
+        if self.session is not None:
+            self.browser_name = self.session.browser_name
+            self.channel = self.session.channel
+            self.headless = self.session.headless
 
         steps = self.script.get("steps") or []
         name = self.script.get("name") or self.script_path.name
@@ -156,41 +261,60 @@ class KeywordRunner:
 
         passed = 0
         current = 0
-        failed = False
+        keyword = ""
+        description = ""
+        elapsed = 0.0
         try:
             self._start_playwright()
             # 逐步骤执行，序号从 1 开始，与日志里的 [01] 对应
             for index, step in enumerate(steps, 1):
                 current = index
+                keyword = step.get("keyword") or ""
+                description = step.get("description") or ""
                 self._run_step(index, step)
                 passed += 1
+            elapsed = time.perf_counter() - started_at
+            self.logger.info(
+                f"执行结束: 共 {len(steps)} 步，通过 {passed}，失败 0，未执行 0，耗时 {elapsed:.2f}s，日志 {self.logger.path}",
+                console=f"=== 执行完成: 共 {len(steps)} 步，全部通过 ===",
+            )
         except Exception as exc:
             # 失败现场：异常堆栈 + 当前地址 + 截图 + 页面快照，便于事后定位
-            failed = True
+            elapsed = time.perf_counter() - started_at
             self.logger.error(f"[{current:02d}] 执行失败: {type(exc).__name__}: {exc}")
             self.logger.exception(f"[{current:02d}] 异常堆栈")
             if self.page:
                 self.logger.error(f"     当前页面地址: {self.page.url}")
             self._dump_failure(f"step-{current}")
-        finally:
-            self._stop_playwright()
-
-        # 收尾统计：失败时额外标注未执行步数，三项之和等于总步数
-        elapsed = time.perf_counter() - started_at
-        if failed:
             self.logger.error(
                 f"执行结束: 共 {len(steps)} 步，通过 {passed}，失败 1，未执行 {len(steps) - passed - 1}，"
                 f"耗时 {elapsed:.2f}s，日志 {self.logger.path}"
             )
+            raise StepFailure(
+                f"{name} 共 {len(steps)} 步，通过 {passed}",
+                current,
+                keyword,
+                description,
+                f"{type(exc).__name__}: {exc}",
+                self.last_artifacts,
+            ) from exc
+        finally:
+            # keep_session 或注入共享会话时只释放页面上下文，浏览器留给后续用例
+            if keep_session or self.session is not None:
+                self._reset_session()
+            else:
+                self.stop()
             self.logger.close()
-            return 1
 
-        self.logger.info(
-            f"执行结束: 共 {len(steps)} 步，通过 {passed}，失败 0，未执行 0，耗时 {elapsed:.2f}s，日志 {self.logger.path}",
-            console=f"=== 执行完成: 共 {len(steps)} 步，全部通过 ===",
+        return RunSummary(
+            name=name,
+            script_path=self.script_path,
+            steps_total=len(steps),
+            steps_passed=passed,
+            elapsed=elapsed,
+            log_path=self.logger.path,
+            artifacts=list(self.last_artifacts),
         )
-        self.logger.close()
-        return 0
 
     def _load_variables_file(self, name: str):
         """读取外部变量文件并合并进变量池；文件缺失仅告警，交给脚本内默认值兜底。"""
@@ -210,24 +334,41 @@ class KeywordRunner:
         return data
 
     def _start_playwright(self):
-        """惰性启动 Playwright，重复调用无副作用。"""
+        """惰性启动 Playwright，重复调用无副作用；共享会话下直接借用会话的实例。"""
+        if self.session is not None:
+            self.playwright = self.session.playwright
+            return
         if self.playwright is None:
             self.playwright = sync_playwright().start()
 
-    def _stop_playwright(self):
-        """释放浏览器资源并清空状态，保证不残留进程、脚本可重复执行。"""
-        for resource in (self.context, self.browser):
+    def _reset_session(self):
+        """只释放页面与上下文，保留浏览器进程，供下一个用例复用。"""
+        for resource in (self.context,):
             try:
                 if resource:
                     resource.close()
             except Exception:
                 pass
-        self.logger.debug("浏览器资源已释放")
         self.context = None
-        self.browser = None
         self.page = None
         self.response_log = []
         self._response_log_attached = False
+
+    def stop(self):
+        """释放浏览器资源并清空状态，保证不残留进程、脚本可重复执行。"""
+        self._reset_session()
+        if self.session is not None:
+            self.browser = None
+            self.playwright = None
+            self.logger.debug("共享会话模式，浏览器进程保留")
+            return
+        try:
+            if self.browser:
+                self.browser.close()
+        except Exception:
+            pass
+        self.logger.debug("浏览器资源已释放")
+        self.browser = None
         if self.playwright is not None:
             try:
                 self.playwright.stop()
@@ -241,14 +382,19 @@ class KeywordRunner:
             return
         self._start_playwright()
         if self.browser is None:
-            launcher = getattr(self.playwright, self.browser_name)
-            launch_options: Dict[str, Any] = {"headless": self.headless, "slow_mo": self.slow_mo}
-            if self.channel:
-                launch_options["channel"] = self.channel
-            self.logger.debug(
-                f"启动浏览器: {self.browser_name} 配置={json.dumps(launch_options, ensure_ascii=False)}"
-            )
-            self.browser = launcher.launch(**launch_options)
+            if self.session is not None:
+                # 共享会话模式：浏览器由会话统一启动，用例只新建上下文
+                self.browser = self.session.start()
+                self.logger.debug(f"复用会话浏览器: {self.session}")
+            else:
+                launcher = getattr(self.playwright, self.browser_name)
+                launch_options: Dict[str, Any] = {"headless": self.headless, "slow_mo": self.slow_mo}
+                if self.channel:
+                    launch_options["channel"] = self.channel
+                self.logger.debug(
+                    f"启动浏览器: {self.browser_name} 配置={json.dumps(launch_options, ensure_ascii=False)}"
+                )
+                self.browser = launcher.launch(**launch_options)
         if self.context is None:
             options: Dict[str, Any] = {"ignore_https_errors": self.ignore_https_errors}
             if self.viewport:
@@ -459,7 +605,12 @@ class KeywordRunner:
 
     def kw_close_browser(self, args: Dict[str, Any]):
         """关闭浏览器并释放资源；后续步骤若再操作页面会自动重新启动。"""
-        self._stop_playwright()
+        if self.session is not None:
+            # 共享会话模式下浏览器归属 pytest fixture，这里只重置页面，避免影响其他用例
+            self.logger.warn("共享会话模式：closeBrowser 仅重置页面上下文，浏览器进程保留")
+            self._reset_session()
+            return
+        self.stop()
 
     def kw_navigate(self, args: Dict[str, Any]):
         """打开 URL；waitUntil 默认 load，可改 domcontentloaded 加快。"""
@@ -826,6 +977,7 @@ class KeywordRunner:
             html = self.output_dir / f"failure-{tag}-{stamp}.html"
             self.page.screenshot(path=str(png), full_page=True)
             html.write_text(self.page.content(), encoding="utf-8")
+            self.last_artifacts = [png, html]
             self.logger.info(f"失败截图: {png}", console=f"     失败截图: {png}")
             self.logger.info(f"页面快照: {html}", console=f"     页面快照: {html}")
         except Exception as exc:

@@ -4,6 +4,9 @@ __pycache__/
 # 运行产物：截图、失败现场、日志
 output/
 
+# pytest 缓存
+.pytest_cache/
+
 # 本地凭据文件，含账号密码，禁止入库
 scripts/*.local.json
 *.local.json
